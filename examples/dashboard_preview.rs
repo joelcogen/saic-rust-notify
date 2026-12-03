@@ -28,6 +28,8 @@ async fn main() {
             ("drivetrain/charging", json!(false)),
             ("drivetrain/batteryHeating", json!(false)),
             ("drivetrain/soc", json!(78)),
+            ("drivetrain/socTarget", json!(90)),
+            ("drivetrain/batteryCapacity", json!(64.0)),
             ("climate/interiorTemperature", json!(18)),
             ("climate/remoteClimateState", json!("off")),
             ("climate/frontWindowDefrosterHeating", json!(false)),

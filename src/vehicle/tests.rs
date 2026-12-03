@@ -1,7 +1,7 @@
 use super::*;
 use crate::telemetry::Telemetry;
 use saic_client::{
-    models::{BasicVehicleStatus, ChrgMgmtData, VinInfo},
+    models::{BasicVehicleStatus, ChrgMgmtData, RvsChargeStatus, VinInfo},
     UnknownReason,
 };
 use std::{
@@ -329,6 +329,10 @@ async fn direct_snapshot_uses_source_timestamp_and_never_revives_missing_fields(
                 bms_pack_soc_dsp: Some(755),
                 ..Default::default()
             }),
+            rvs_charge_status: Some(RvsChargeStatus {
+                total_battery_capacity: Some(641),
+                ..Default::default()
+            }),
             ..Default::default()
         },
         ..Default::default()
@@ -351,6 +355,11 @@ async fn direct_snapshot_uses_source_timestamp_and_never_revives_missing_fields(
         snapshot["readings"]["vehicle/drivetrain/soc"]["fresh"],
         true
     );
+    let capacity = "vehicle/drivetrain/batteryCapacity";
+    assert_eq!(
+        snapshot["sources"][0]["readings"][capacity],
+        json!({"value": 64.1, "fresh": true, "retained": false})
+    );
     fake.vehicle.status_time = Some(now.timestamp());
     refresh(&mut fake, &state, "SYNTHETIC").await.unwrap();
     assert!(state
@@ -365,15 +374,15 @@ async fn direct_snapshot_uses_source_timestamp_and_never_revives_missing_fields(
         )
         .is_some());
     fake.vehicle.basic_vehicle_status = None;
+    fake.charge.rvs_charge_status = None;
     refresh(&mut fake, &state, "SYNTHETIC").await.unwrap();
-    assert!(state
-        .read()
-        .await
-        .latest(
-            &Source::Vehicle("SYNTHETIC".into()),
-            "vehicle/climate/interiorTemperature"
-        )
-        .is_none());
+    for key in ["vehicle/climate/interiorTemperature", capacity] {
+        assert!(state
+            .read()
+            .await
+            .latest(&Source::Vehicle("SYNTHETIC".into()), key)
+            .is_none());
+    }
     fake.read_failure = true;
     assert!(refresh(&mut fake, &state, "SYNTHETIC").await.is_err());
     assert!(state
@@ -398,6 +407,10 @@ fn missing_unknown_and_invalid_measurements_do_not_become_off_or_zero() {
             bms_pack_crnt_v: Some(1),
             chrgng_rmnng_time: Some(30),
             chrgng_rmnng_time_v: Some(1),
+            ..Default::default()
+        }),
+        rvs_charge_status: Some(RvsChargeStatus {
+            total_battery_capacity: Some(0),
             ..Default::default()
         }),
         ..Default::default()

@@ -1,4 +1,4 @@
-import {vehicleReadings, display, relativeTime, vehicleState, TOKEN_KEY, loadToken, saveToken} from '/dashboard-model.mjs';
+import {vehicleReadings, display, relativeTime, vehicleState, chargeEstimate, TOKEN_KEY, loadToken, saveToken} from '/dashboard-model.mjs';
 
 const $ = selector => document.querySelector(selector);
 let storage;
@@ -101,7 +101,13 @@ function render() {
   $('#vehicle-state').textContent = state.text;
   $('#vehicle-state').dataset.quality = state.text === 'Unknown' ? 'unknown' : staleState ? 'stale' : 'known';
   $('#vehicle-state').title = staleState ? 'Stale vehicle reading' : '';
-  $('#stale-notice').hidden = !(staleState || hasStaleReading);
+  const estimate = chargeEstimate(readings);
+  const staleEstimate = estimate && (unavailable || estimate.stale);
+  const chargeTime = $('#charge-estimate');
+  chargeTime.textContent = estimate?.text ?? 'Charge time unknown';
+  chargeTime.dataset.quality = estimate ? (staleEstimate ? 'stale' : 'known') : 'unknown';
+  chargeTime.title = staleEstimate ? 'Based on stale vehicle readings' : '';
+  $('#stale-notice').hidden = !(staleState || hasStaleReading || staleEstimate);
   renderConnection();
   renderTime();
   updateButtons();

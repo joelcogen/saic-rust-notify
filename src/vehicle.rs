@@ -599,8 +599,20 @@ fn battery_heating(request: Option<i64>) -> Option<bool> {
     }
 }
 
+fn battery_capacity_kwh(status: &ChrgMgmtDataResp) -> Option<f64> {
+    status
+        .rvs_charge_status
+        .as_ref()
+        .and_then(|b| b.total_battery_capacity)
+        .filter(|n| *n > 0)
+        .map(|n| n as f64 / 10.)
+}
+
 fn charge_readings(status: ChrgMgmtDataResp) -> Readings {
     let mut readings = Vec::new();
+    if let Some(capacity) = battery_capacity_kwh(&status) {
+        readings.push(("drivetrain/batteryCapacity", json!(capacity)));
+    }
     let Some(b) = status.chrg_mgmt_data else {
         return readings;
     };

@@ -155,6 +155,13 @@ notice and the last successful vehicle update in the
 header. Multiple vehicles are never combined. Select `SAIC_VIN` for a single
 vehicle dashboard when an account contains more than one car.
 
+The **Battery** card estimates charge time at a constant 11 kW using the reported
+battery capacity and state of charge. It uses the vehicle's configured target
+when available and defaults to 80%. The estimate is unknown if charge or capacity
+is missing, and reflects stale readings in amber. Actual charging time varies
+with charging losses and power. The reported capacity is available in kWh as
+`vehicle/drivetrain/batteryCapacity`.
+
 The top timestamp is the stored vehicle observation time, shown as an updating
 “ago” age. The browser reads cached status every ten seconds while visible; those
 reads never poll or wake the car. **Refresh** requests a live poll. Above the

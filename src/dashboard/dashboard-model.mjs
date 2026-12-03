@@ -40,6 +40,28 @@ export function vehicleState(readings) {
     : ['Unknown', []];
   return {text: state[0], stale: state[1].some(reading => !reading.fresh)};
 }
+export function chargeEstimate(readings) {
+  const soc = readings['vehicle/drivetrain/soc'];
+  const capacity = readings['vehicle/drivetrain/batteryCapacity'];
+  const reportedTarget = readings['vehicle/drivetrain/socTarget'];
+  if (!Number.isFinite(soc?.value) || soc.value < 0 || soc.value > 100
+      || !Number.isFinite(capacity?.value) || capacity.value <= 0) return null;
+
+  const hasTarget = Number.isFinite(reportedTarget?.value)
+    && reportedTarget.value > 0 && reportedTarget.value <= 100;
+  const target = hasTarget ? reportedTarget.value : 80;
+  const power = 11;
+  const remaining = Math.max(0, target - soc.value) / 100 * capacity.value / power * 60;
+  const minutes = Math.round(remaining);
+  const hours = Math.floor(minutes / 60);
+  const duration = remaining > 0 && minutes === 0 ? '<1m'
+    : hours === 0 ? `${minutes}m`
+    : minutes % 60 === 0 ? `${hours}h` : `${hours}h ${minutes % 60}m`;
+  return {
+    text: `${minutes > 0 ? '≈' : ''}${duration} to ${target}% at ${power} kW`,
+    stale: !soc.fresh || !capacity.fresh || (hasTarget && !reportedTarget.fresh),
+  };
+}
 export const TOKEN_KEY = 'saic.dashboard.token';
 export function loadToken(storage) {
   try { return storage.getItem(TOKEN_KEY) ?? ''; } catch { return ''; }

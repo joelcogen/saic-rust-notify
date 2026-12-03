@@ -127,6 +127,29 @@ test('stale readings keep their values and the last update through polling failu
   assert.equal(labelFor('doors/locked').dataset.quality,'healthy');
   assert.match(h.nodes.get('#message').className,/alert-success/);
 });
+test('the battery card updates its estimate and stale notice from cached status',async()=>{
+  assert.match(html, /Battery<\/span>\s*<strong[^>]*>Unknown<\/strong>\s*<div id="charge-estimate"/);
+  const state=fixture();
+  const readings=state.sources[0].readings;
+  readings['vehicle/drivetrain/soc']=reading(55);
+  const h=harness({stored:'synthetic-token',handler:()=>response(state)});
+  await settle();
+  const estimate=h.nodes.get('#charge-estimate');
+  assert.equal(estimate.textContent,'Charge time unknown');
+  assert.equal(estimate.dataset.quality,'unknown');
+
+  readings['vehicle/drivetrain/batteryCapacity']=reading(66);
+  await h.intervals.get(10000)();
+  assert.equal(estimate.textContent,'≈1h 30m to 80% at 11 kW');
+  assert.equal(estimate.dataset.quality,'known');
+
+  readings['vehicle/drivetrain/batteryCapacity'].fresh=false;
+  readings['vehicle/drivetrain/socTarget']=reading(90);
+  await h.intervals.get(10000)();
+  assert.equal(estimate.textContent,'≈2h 6m to 90% at 11 kW');
+  assert.equal(estimate.dataset.quality,'stale');
+  assert.equal(h.nodes.get('#stale-notice').hidden,false);
+});
 test('actions use POST once, lock buttons and update only from cached status',async()=>{
   let finish;
   const h=harness({stored:'synthetic-token',handler:(path,options)=> options.method==='POST'?new Promise(resolve=>{finish=resolve;}):response(fixture())});

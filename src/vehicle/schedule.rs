@@ -32,12 +32,7 @@ impl Observation {
                     || b.remote_climate_status.is_some_and(|s| s > 0)
                     || b.rmt_htd_rr_wnd_st.is_some_and(|s| s > 0)
             }),
-            capacity: charge
-                .rvs_charge_status
-                .as_ref()
-                .and_then(|b| b.total_battery_capacity)
-                .filter(|n| *n > 0)
-                .map(|n| n as f64 / 10.),
+            capacity: super::battery_capacity_kwh(charge),
             ..Self::default()
         };
         let Some(b) = &charge.chrg_mgmt_data else {

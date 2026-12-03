@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {display, relativeTime, vehicleReadings, vehicleState, loadToken, saveToken, TOKEN_KEY} from '../src/dashboard/dashboard-model.mjs';
+import {display, relativeTime, vehicleReadings, vehicleState, chargeEstimate, loadToken, saveToken, TOKEN_KEY} from '../src/dashboard/dashboard-model.mjs';
 
 test('unknown data never becomes a reassuring off, closed or zero', () => {
   for (const format of ['open','on','lock','seat','rear-seat','pressure','temperature','climate','soc']) {
@@ -37,6 +37,35 @@ test('driving, parked and charging preserve unknowns and freshness', () => {
   assert.deepEqual(vehicleState(r(true,true,false)), {text:'Charging',stale:true});
   assert.equal(vehicleState(r(true,undefined)).text, 'Unknown');
   assert.equal(vehicleState({}).text, 'Unknown');
+});
+test('charge time uses reported capacity, fractional SOC and the configured target at 11 kW', () => {
+  const readings = {
+    'vehicle/drivetrain/soc': {value: 49.5, fresh: true},
+    'vehicle/drivetrain/batteryCapacity': {value: 64, fresh: true},
+    'vehicle/drivetrain/charging': {value: false, fresh: true},
+    'vehicle/drivetrain/power': {value: 0, fresh: true},
+  };
+  assert.deepEqual(chargeEstimate(readings), {text: '≈1h 46m to 80% at 11 kW', stale: false});
+  const target = 'vehicle/drivetrain/socTarget';
+  readings[target] = {value: 90, fresh: false};
+  assert.deepEqual(chargeEstimate(readings), {text: '≈2h 21m to 90% at 11 kW', stale: true});
+  readings[target] = {value: 0, fresh: false};
+  assert.deepEqual(chargeEstimate(readings), {text: '≈1h 46m to 80% at 11 kW', stale: false});
+  readings['vehicle/drivetrain/soc'].value = 79.9;
+  assert.equal(chargeEstimate(readings).text, '<1m to 80% at 11 kW');
+  readings['vehicle/drivetrain/soc'].value = 85;
+  assert.equal(chargeEstimate(readings).text, '0m to 80% at 11 kW');
+});
+test('charge time remains unknown without valid SOC and capacity', () => {
+  const readings = {
+    'vehicle/drivetrain/soc': {value: 50, fresh: true},
+    'vehicle/drivetrain/batteryCapacity': {value: 64, fresh: true},
+  };
+  for (const [key, values] of Object.entries({soc: [undefined, -1, 101, '50'], batteryCapacity: [undefined, 0, -1, Infinity]})) {
+    for (const value of values) {
+      assert.equal(chargeEstimate({...readings, [`vehicle/drivetrain/${key}`]: {value, fresh: true}}), null);
+    }
+  }
 });
 test('tokens survive a new browser session and storage denial is explicit', () => {
   const data = new Map();

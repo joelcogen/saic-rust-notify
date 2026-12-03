@@ -260,6 +260,7 @@ impl Telemetry {
             key,
             "vehicle/drivetrain/soc"
                 | "vehicle/drivetrain/socTarget"
+                | "vehicle/drivetrain/batteryCapacity"
                 | "vehicle/drivetrain/charging"
                 | "vehicle/drivetrain/power"
                 | "vehicle/drivetrain/remainingChargingTime"
